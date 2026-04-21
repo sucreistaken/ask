@@ -17,9 +17,22 @@ command -v jq   >/dev/null 2>&1 || die "jq is not installed"
 : "${ASK_MODEL:?ASK_MODEL is not set}"
 : "${ASK_API_KEY:?ASK_API_KEY is not set}"
 
-# Build user prompt from argv (stdin support added in next task)
-USER_PROMPT="$*"
-[ -n "$USER_PROMPT" ] || die "no prompt given (pass arguments or pipe input)"
+# Build user prompt from argv + piped stdin (either, both, or neither -> error)
+ARGS_PART="$*"
+STDIN_PART=""
+if [ ! -t 0 ]; then
+  STDIN_PART=$(cat)
+fi
+
+if [ -n "$ARGS_PART" ] && [ -n "$STDIN_PART" ]; then
+  USER_PROMPT="${ARGS_PART} ${STDIN_PART}"
+elif [ -n "$ARGS_PART" ]; then
+  USER_PROMPT="$ARGS_PART"
+elif [ -n "$STDIN_PART" ]; then
+  USER_PROMPT="$STDIN_PART"
+else
+  die "no prompt given (pass arguments or pipe input)"
+fi
 
 # Build request body safely with jq
 BODY=$(jq -n \
